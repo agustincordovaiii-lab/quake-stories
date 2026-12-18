@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import type { ComponentType } from 'react';
 import {
@@ -22,12 +22,47 @@ type Quake = {
     depth: number;
 };
 
+const LEVELS = ['', 'Barely felt', 'Weak', 'Moderate', 'Strong', 'Severe'];
+
 export default function Index({ quakes }: { quakes: Quake[] }) {
+    const { auth } = usePage<{ auth?: { user?: unknown } }>().props;
+    const loggedIn = Boolean(auth?.user);
+
     const [MapView, setMapView] = useState<ComponentType<{ quakes: Quake[] }> | null>(null);
+    const [openId, setOpenId] = useState<string | null>(null);
+    const [intensity, setIntensity] = useState(2);
+    const [comment, setComment] = useState('');
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [sending, setSending] = useState(false);
 
     useEffect(() => {
         import('@/components/quake-map').then((m) => setMapView(() => m.default));
     }, []);
+
+    function openForm(id: string) {
+        setOpenId(id);
+        setIntensity(2);
+        setComment('');
+        setErrors({});
+    }
+
+    function submit(q: Quake) {
+        setSending(true);
+        router.post(
+            '/reports',
+            {
+                quake_id: q.id,
+                quake_place: q.place,
+                quake_mag: q.mag,
+                intensity,
+                comment,
+            },
+            {
+                onError: (e) => setErrors(e),
+                onFinish: () => setSending(false),
+            },
+        );
+    }
 
     const strongest = quakes.reduce<Quake | null>(
         (best, q) => ((q.mag ?? 0) > (best?.mag ?? 0) ? q : best),
@@ -114,7 +149,10 @@ export default function Index({ quakes }: { quakes: Quake[] }) {
                         </section>
 
                         <section>
-                            <h2 className="mb-3 text-xl font-semibold">Latest events</h2>
+                            <h2 className="mb-1 text-xl font-semibold">Latest events</h2>
+                            <p className="mb-3 text-sm opacity-70">
+                                Felt one? Tell others what it was like.
+                            </p>
                             <ul className="space-y-2">
                                 {quakes.map((q) => (
                                     <li key={q.id} className="rounded border p-3">
@@ -122,6 +160,61 @@ export default function Index({ quakes }: { quakes: Quake[] }) {
                                         <div className="text-sm opacity-70">
                                             {new Date(q.time).toLocaleString()} · depth {q.depth} km
                                         </div>
+
+                                        {openId === q.id ? (
+                                            <div className="mt-3 space-y-2">
+                                                <select
+                                                    value={intensity}
+                                                    onChange={(e) => setIntensity(Number(e.target.value))}
+                                                    className="w-full rounded border bg-transparent p-2"
+                                                >
+                                                    {[1, 2, 3, 4, 5].map((n) => (
+                                                        <option key={n} value={n} className="text-black">
+                                                            {n} · {LEVELS[n]}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                                {errors.intensity && (
+                                                    <p className="text-sm text-red-500">{errors.intensity}</p>
+                                                )}
+                                                <textarea
+                                                    value={comment}
+                                                    onChange={(e) => setComment(e.target.value)}
+                                                    rows={3}
+                                                    placeholder="What did you feel?"
+                                                    className="w-full rounded border bg-transparent p-2"
+                                                />
+                                                {errors.comment && (
+                                                    <p className="text-sm text-red-500">{errors.comment}</p>
+                                                )}
+                                                <div className="flex gap-2">
+                                                    <button
+                                                        onClick={() => submit(q)}
+                                                        disabled={sending}
+                                                        className="rounded bg-orange-500 px-3 py-1 text-white disabled:opacity-50"
+                                                    >
+                                                        {sending ? 'Posting…' : 'Post report'}
+                                                    </button>
+                                                    <button
+                                                        onClick={() => setOpenId(null)}
+                                                        className="rounded border px-3 py-1"
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ) : loggedIn ? (
+                                            <button
+                                                onClick={() => openForm(q.id)}
+                                                className="mt-2 rounded border px-3 py-1 text-sm"
+                                            >
+                                                I felt it
+                                            </button>
+                                        ) : (
+                                            <Link href="/login" className="mt-2 inline-block text-sm underline">
+                                                Log in to report
+                                            </Link>
+                                        )}
                                     </li>
                                 ))}
                             </ul>
