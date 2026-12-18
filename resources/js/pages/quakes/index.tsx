@@ -1,4 +1,6 @@
 import { Head } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import type { ComponentType } from 'react';
 import {
     Bar,
     BarChart,
@@ -21,6 +23,12 @@ type Quake = {
 };
 
 export default function Index({ quakes }: { quakes: Quake[] }) {
+    const [MapView, setMapView] = useState<ComponentType<{ quakes: Quake[] }> | null>(null);
+
+    useEffect(() => {
+        import('@/components/quake-map').then((m) => setMapView(() => m.default));
+    }, []);
+
     const strongest = quakes.reduce<Quake | null>(
         (best, q) => ((q.mag ?? 0) > (best?.mag ?? 0) ? q : best),
         null,
@@ -89,6 +97,20 @@ export default function Index({ quakes }: { quakes: Quake[] }) {
                                     </BarChart>
                                 </ResponsiveContainer>
                             </div>
+                        </section>
+
+                        <section>
+                            <h2 className="mb-1 text-xl font-semibold">Where it happened</h2>
+                            <p className="mb-3 text-sm opacity-70">
+                                Bigger circles mean stronger quakes. Click one for details.
+                            </p>
+                            {MapView ? (
+                                <MapView quakes={quakes} />
+                            ) : (
+                                <div className="flex h-96 items-center justify-center rounded border">
+                                    Loading map…
+                                </div>
+                            )}
                         </section>
 
                         <section>
