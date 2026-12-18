@@ -1,4 +1,13 @@
 import { Head } from '@inertiajs/react';
+import {
+    Bar,
+    BarChart,
+    CartesianGrid,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from 'recharts';
 
 type Quake = {
     id: string;
@@ -17,6 +26,18 @@ export default function Index({ quakes }: { quakes: Quake[] }) {
         null,
     );
     const major = quakes.filter((q) => (q.mag ?? 0) >= 6).length;
+
+    const counts = quakes.reduce<Record<string, number>>((acc, q) => {
+        const day = new Date(q.time).toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+        });
+        acc[day] = (acc[day] ?? 0) + 1;
+        return acc;
+    }, {});
+    const perDay = Object.entries(counts)
+        .map(([day, count]) => ({ day, count }))
+        .reverse();
 
     return (
         <>
@@ -49,6 +70,24 @@ export default function Index({ quakes }: { quakes: Quake[] }) {
                                     <div className="text-3xl font-bold">M {strongest?.mag}</div>
                                     <div className="text-sm opacity-70">{strongest?.place}</div>
                                 </div>
+                            </div>
+                        </section>
+
+                        <section>
+                            <h2 className="mb-1 text-xl font-semibold">A week day by day</h2>
+                            <p className="mb-3 text-sm opacity-70">
+                                How many M4.5+ quakes struck each day.
+                            </p>
+                            <div className="h-64 rounded border p-3">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={perDay}>
+                                        <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                                        <XAxis dataKey="day" />
+                                        <YAxis allowDecimals={false} />
+                                        <Tooltip />
+                                        <Bar dataKey="count" fill="#f97316" />
+                                    </BarChart>
+                                </ResponsiveContainer>
                             </div>
                         </section>
 
