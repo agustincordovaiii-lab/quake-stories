@@ -1,15 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import type { ComponentType } from 'react';
-import {
-    Bar,
-    BarChart,
-    CartesianGrid,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
 
 type Quake = {
     id: string;
@@ -22,6 +13,8 @@ type Quake = {
     depth: number;
 };
 
+type Point = { day: string; count: number };
+
 const LEVELS = ['', 'Barely felt', 'Weak', 'Moderate', 'Strong', 'Severe'];
 
 export default function Index({ quakes }: { quakes: Quake[] }) {
@@ -29,6 +22,7 @@ export default function Index({ quakes }: { quakes: Quake[] }) {
     const loggedIn = Boolean(auth?.user);
 
     const [MapView, setMapView] = useState<ComponentType<{ quakes: Quake[] }> | null>(null);
+    const [ChartView, setChartView] = useState<ComponentType<{ data: Point[] }> | null>(null);
     const [openId, setOpenId] = useState<string | null>(null);
     const [intensity, setIntensity] = useState(2);
     const [comment, setComment] = useState('');
@@ -37,6 +31,7 @@ export default function Index({ quakes }: { quakes: Quake[] }) {
 
     useEffect(() => {
         import('@/components/quake-map').then((m) => setMapView(() => m.default));
+        import('@/components/quake-chart').then((m) => setChartView(() => m.default));
     }, []);
 
     function openForm(id: string) {
@@ -78,13 +73,18 @@ export default function Index({ quakes }: { quakes: Quake[] }) {
         acc[day] = (acc[day] ?? 0) + 1;
         return acc;
     }, {});
-    const perDay = Object.entries(counts)
+    const perDay: Point[] = Object.entries(counts)
         .map(([day, count]) => ({ day, count }))
         .reverse();
 
     return (
         <>
-            <Head title="Quake Stories" />
+            <Head title="Quake Stories">
+                <meta
+                    name="description"
+                    content="A week of earthquakes around the world: live USGS data with stats, a daily chart, a map and community reports from people who felt them."
+                />
+            </Head>
             <div className="mx-auto max-w-3xl space-y-10 p-6">
                 <section>
                     <h1 className="text-3xl font-bold">Earth never sits still</h1>
@@ -122,15 +122,13 @@ export default function Index({ quakes }: { quakes: Quake[] }) {
                                 How many M4.5+ quakes struck each day.
                             </p>
                             <div className="h-64 rounded border p-3">
-                                <ResponsiveContainer width="100%" height="100%">
-                                    <BarChart data={perDay}>
-                                        <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                                        <XAxis dataKey="day" />
-                                        <YAxis allowDecimals={false} />
-                                        <Tooltip />
-                                        <Bar dataKey="count" fill="#f97316" />
-                                    </BarChart>
-                                </ResponsiveContainer>
+                                {ChartView ? (
+                                    <ChartView data={perDay} />
+                                ) : (
+                                    <div className="flex h-full items-center justify-center">
+                                        Loading chart…
+                                    </div>
+                                )}
                             </div>
                         </section>
 
