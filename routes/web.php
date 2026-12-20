@@ -9,7 +9,7 @@ Route::inertia('/', 'welcome')->name('home');
 
 Route::get('quakes', [QuakeController::class, 'index'])->name('quakes.index');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::resource('reports', FeltReportController::class)

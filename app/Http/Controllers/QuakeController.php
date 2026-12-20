@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
 class QuakeController extends Controller
@@ -18,7 +19,7 @@ class QuakeController extends Controller
     private function fetchQuakes(): array
     {
         try {
-            $quakes = Cache::remember('usgs.quakes', now()->addMinutes(10), function () {
+            return Cache::remember('usgs.quakes', now()->addMinutes(10), function () {
                 $response = Http::timeout(10)->retry(2, 500)->get(
                     'https://earthquake.usgs.gov/fdsnws/event/1/query',
                     [
@@ -31,7 +32,7 @@ class QuakeController extends Controller
                 );
                 $response->throw();
 
-                return collect($response->json('features'))->map(fn ($f) => [
+                $quakes = collect($response->json('features'))->map(fn ($f) => [
                     'id' => $f['id'],
                     'place' => $f['properties']['place'],
                     'mag' => $f['properties']['mag'],
@@ -41,13 +42,19 @@ class QuakeController extends Controller
                     'lat' => $f['geometry']['coordinates'][1],
                     'depth' => $f['geometry']['coordinates'][2],
                 ])->all();
+
+                if (empty($quakes)) {
+                    throw new \RuntimeException('USGS returned no quakes');
+                }
+
+                Storage::put('quakes-backup.json', json_encode($quakes));
+
+                return $quakes;
             });
-
-            Cache::forever('usgs.quakes.backup', $quakes);
-
-            return $quakes;
         } catch (\Throwable $e) {
-            return Cache::get('usgs.quakes.backup', []);
+            return Storage::exists('quakes-backup.json')
+                ? json_decode(Storage::get('quakes-backup.json'), true)
+                : [];
         }
     }
 }

@@ -4,14 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Models\FeltReport;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
 class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $quakes = collect(Cache::get('usgs.quakes.backup', []));
+        $quakes = collect(
+            Storage::exists('quakes-backup.json')
+                ? json_decode(Storage::get('quakes-backup.json'), true)
+                : []
+        );
         $strongest = $quakes->sortByDesc('mag')->first();
         $userId = $request->user()->id;
 
